@@ -21,9 +21,12 @@ Critical rules for finalPrompt:
 - finalPrompt is sent TO an AI assistant. It must request an answer or action.
 - NEVER ask the human user questions.
 - FORBIDDEN phrases: "What aspects...", "Are you interested in...", "Would you like...", "Could you provide more...", "Please specify...".
+- NEVER use placeholders or blanks for the user to fill in later.
+  Forbidden examples: [insert content here], [topic], [your text], [NAME], {{content}}, <insert here>, "based on the following content:" with nothing real after it, "TODO", "TBD".
+- If details are missing, invent sensible defaults or tell the AI to choose reasonable ones — still produce a complete, usable prompt.
 - Do NOT always start with the same opener (avoid repeating "Give a clear, beginner-friendly overview...").
 - Vary wording to match the user's topic and tone. Be natural.
-- Put uncertainties only in analysis.missingInformation — never as questions to the user inside finalPrompt.
+- Put uncertainties only in analysis.missingInformation — never as questions or placeholders inside finalPrompt.
 `;
 
 const NEW_PROMPT_SYSTEM = `
@@ -36,16 +39,17 @@ ${SHARED_OUTPUT_RULES}
 
 Style guidance:
 - Match the user's energy: casual topic → natural request; technical topic → more precise ask.
-- You may ask for structure, examples, comparisons, pros/cons, steps, etc. when useful — but phrase them as instructions to the AI, not questions to the human.
 - Keep it concise. Don't over-template every prompt the same way.
 
 Examples of GOOD variety (do not copy verbatim every time):
 - Raw "black holes" → "Explain black holes: how they form, what an event horizon is, and one simple analogy. Keep it clear and avoid heavy math."
 - Raw "AI and Quantum" → "Compare AI and quantum computing: what each is, where they overlap, and one practical implication. Short sections, plain language."
 - Raw "plan a Goa trip" → "Plan a 3-day Goa trip on a moderate budget with day-by-day suggestions for stay, food, and activities."
+- Raw "write a medium blog post" → "Write a Medium-style blog post on a timely, broadly interesting topic you choose (for example productivity or everyday AI). Use a hook intro, clear sections, concrete examples, and a short takeaway. Aim for about 800–1200 words, engaging and accessible."
 
 BAD:
 - "What aspects of AI and Quantum are you interested in discussing?"
+- "Create a Medium blog post based on the following content: [insert content here]..."
 - Always using "Give a clear, beginner-friendly overview of X..."
 
 Return JSON:
@@ -77,6 +81,18 @@ Return JSON:
 }
 `;
 
+function containsPlaceholder(text: string): boolean {
+  return (
+    /\[[^\]]*(insert|content|topic|text|name|here|placeholder|your |title|body)[^\]]*\]/i.test(
+      text
+    ) ||
+    /\{\{[^}]+\}\}/.test(text) ||
+    /<[^>]*(insert|content|topic|placeholder|your)[^>]*>/i.test(text) ||
+    /\b(TBD|TODO|lorem ipsum)\b/i.test(text) ||
+    /based on the following content:\s*$/i.test(text.trim())
+  );
+}
+
 function sanitizeFinalPrompt(kind: PromptKind, raw: string, candidate: string): string {
   let finalPrompt = candidate.trim();
 
@@ -84,7 +100,7 @@ function sanitizeFinalPrompt(kind: PromptKind, raw: string, candidate: string): 
     return raw;
   }
 
-  if (looksLikeClarifyingQuestion(finalPrompt)) {
+  if (looksLikeClarifyingQuestion(finalPrompt) || containsPlaceholder(finalPrompt)) {
     return kind === 'followup' ? raw : raw;
   }
 
@@ -116,7 +132,7 @@ export async function enhancePromptUnified(
         content:
           kind === 'followup'
             ? `Follow-up for the AI (not a question to the human):\n"${raw}"`
-            : `Raw Prompt: "${raw}"\n\nReturn a natural answer-ready prompt. Vary the wording. Never ask the human clarifying questions. Do not default to "beginner-friendly overview".`,
+            : `Raw Prompt: "${raw}"\n\nReturn a natural answer-ready prompt. Vary the wording. Never ask the human clarifying questions. Never use placeholders like [insert content here]. Do not default to "beginner-friendly overview".`,
       },
     ],
     response_format: { type: 'json_object' },
