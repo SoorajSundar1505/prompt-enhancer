@@ -262,7 +262,15 @@
     event.stopImmediatePropagation();
 
     isEnhancing = true;
-    var isFollowUp = messagesSentInSession > 0;
+    // Only treat as follow-up when the text itself continues the prior turn
+    // (e.g. "make it shorter"). A new topic like "AI and Quantum" stays NEW
+    // even if it's the 2nd message in the tab.
+    var followUpCue =
+      /^(also|and\b|but\b|ok\b|okay\b|yes\b|make it|make this|change\b|update\b|add\b|more\b|less\b|shorter|longer|rewrite\b|continue\b|instead\b)/i.test(
+        rawPrompt
+      ) ||
+      /\b(it|this|that|those|previous|earlier|as before)\b/i.test(rawPrompt);
+    var isFollowUp = messagesSentInSession > 0 && followUpCue;
     showBadge(isFollowUp ? 'Polishing follow-up...' : 'Enhancing your prompt...');
 
     try {
