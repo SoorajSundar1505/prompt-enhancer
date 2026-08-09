@@ -4,6 +4,12 @@ Turn short, vague prompts into clear, ready-to-send prompts — then auto-inject
 
 Works for **any topic** (travel, writing, learning, work, coding, everyday questions) — not only tech.
 
+## Demo
+
+Watch a short walkthrough:
+
+[demos/Prompt-Enhancer.mp4](./demos/Prompt-Enhancer.mp4)
+
 ## How it works
 
 ```text
@@ -135,6 +141,7 @@ src/
   cli/             # Local CLI
   index.ts         # Express API
 extension/         # Chrome extension
+demos/             # Demo video
 privacy.html       # Privacy policy (Chrome Web Store)
 ```
 
