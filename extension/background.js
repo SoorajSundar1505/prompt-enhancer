@@ -1,4 +1,4 @@
-const DEFAULT_API_URL = 'http://localhost:3000';
+const DEFAULT_API_URL = 'https://prompt-enhancer-production-7cbc.up.railway.app';
 const DEFAULT_PIPELINE_MODE = 'single';
 
 async function getSettings() {

@@ -3,7 +3,7 @@ const openaiApiKeyInput = document.getElementById('openaiApiKey');
 const pipelineModeSelect = document.getElementById('pipelineMode');
 const statusEl = document.getElementById('status');
 
-const DEFAULT_API_URL = 'http://localhost:3000';
+const DEFAULT_API_URL = 'https://prompt-enhancer-production-7cbc.up.railway.app';
 
 Promise.all([
   chrome.storage.sync.get({ apiUrl: DEFAULT_API_URL, pipelineMode: 'single' }),
