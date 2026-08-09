@@ -1,7 +1,10 @@
 import { createOpenAIClient } from '../config/openai.js';
 import type { AnalysisResult } from './analyzer.js';
 import {
+  buildSourcePreservingPrompt,
+  hasEmbeddedSource,
   looksLikeClarifyingQuestion,
+  looksLikeDroppedSource,
   type PromptKind,
 } from '../utils/promptKind.js';
 
@@ -20,37 +23,33 @@ const SHARED_OUTPUT_RULES = `
 Critical rules for finalPrompt:
 - finalPrompt is sent TO an AI assistant. It must request an answer or action.
 - NEVER ask the human user questions.
-- FORBIDDEN phrases: "What aspects...", "Are you interested in...", "Would you like...", "Could you provide more...", "Please specify...".
-- NEVER use placeholders or blanks for the user to fill in later.
-  Forbidden examples: [insert content here], [topic], [your text], [NAME], {{content}}, <insert here>, "based on the following content:" with nothing real after it, "TODO", "TBD".
-- If details are missing, invent sensible defaults or tell the AI to choose reasonable ones — still produce a complete, usable prompt.
-- Do NOT always start with the same opener (avoid repeating "Give a clear, beginner-friendly overview...").
-- Vary wording to match the user's topic and tone. Be natural.
-- Put uncertainties only in analysis.missingInformation — never as questions or placeholders inside finalPrompt.
+- FORBIDDEN: clarifying questions, placeholders like [insert content here], {{content}}, TBD.
+- If the user pasted source material (README, article, notes, code), you MUST keep that full source inside finalPrompt.
+- NEVER replace pasted content with vague references like "the provided readme.md", "the following content", or "review the attached file" without including the actual text.
+- Do NOT always start with the same canned opener.
+- Put uncertainties only in analysis.missingInformation.
 `;
 
 const NEW_PROMPT_SYSTEM = `
 You are an expert Prompt Enhancer.
 
-This is a NEW standalone request.
-Turn the user's short or vague input into a natural, answer-ready prompt for ChatGPT/Claude/Gemini.
+Turn the user's input into a natural, answer-ready prompt for ChatGPT/Claude/Gemini.
 
 ${SHARED_OUTPUT_RULES}
 
-Style guidance:
-- Match the user's energy: casual topic → natural request; technical topic → more precise ask.
-- Keep it concise. Don't over-template every prompt the same way.
+When the user includes a task + pasted document:
+1. Keep a clear task instruction at the top (audience, tone, structure).
+2. Then include the full pasted source under a heading like "Source material:".
+3. Improve clarity of the task — do not summarize away the source.
 
-Examples of GOOD variety (do not copy verbatim every time):
-- Raw "black holes" → "Explain black holes: how they form, what an event horizon is, and one simple analogy. Keep it clear and avoid heavy math."
-- Raw "AI and Quantum" → "Compare AI and quantum computing: what each is, where they overlap, and one practical implication. Short sections, plain language."
-- Raw "plan a Goa trip" → "Plan a 3-day Goa trip on a moderate budget with day-by-day suggestions for stay, food, and activities."
-- Raw "write a medium blog post" → "Write a Medium-style blog post on a timely, broadly interesting topic you choose (for example productivity or everyday AI). Use a hook intro, clear sections, concrete examples, and a short takeaway. Aim for about 800–1200 words, engaging and accessible."
+Short vague prompts (no pasted doc) can be expanded with sensible defaults.
 
 BAD:
-- "What aspects of AI and Quantum are you interested in discussing?"
-- "Create a Medium blog post based on the following content: [insert content here]..."
-- Always using "Give a clear, beginner-friendly overview of X..."
+- "Review the provided readme.md and help me draft a Medium blog post..."  (source missing)
+- "Create a blog post based on the following content: [insert content here]"
+
+GOOD:
+- Task instructions for a Medium post, then the full README text included underneath.
 
 Return JSON:
 {
@@ -65,8 +64,7 @@ Return JSON:
 
 const FOLLOW_UP_SYSTEM = `
 You are an expert Prompt Enhancer for FOLLOW-UP chat messages.
-
-Lightly clarify the follow-up as an instruction to the AI. Keep continuity. Do not invent a new project brief.
+Lightly clarify only. Do not invent a new brief. Do not drop prior pasted content if present.
 
 ${SHARED_OUTPUT_RULES}
 
@@ -88,8 +86,7 @@ function containsPlaceholder(text: string): boolean {
     ) ||
     /\{\{[^}]+\}\}/.test(text) ||
     /<[^>]*(insert|content|topic|placeholder|your)[^>]*>/i.test(text) ||
-    /\b(TBD|TODO|lorem ipsum)\b/i.test(text) ||
-    /based on the following content:\s*$/i.test(text.trim())
+    /\b(TBD|TODO|lorem ipsum)\b/i.test(text)
   );
 }
 
@@ -100,11 +97,17 @@ function sanitizeFinalPrompt(kind: PromptKind, raw: string, candidate: string): 
     return raw;
   }
 
-  if (looksLikeClarifyingQuestion(finalPrompt) || containsPlaceholder(finalPrompt)) {
-    return kind === 'followup' ? raw : raw;
+  if (
+    looksLikeClarifyingQuestion(finalPrompt) ||
+    containsPlaceholder(finalPrompt) ||
+    looksLikeDroppedSource(raw, finalPrompt)
+  ) {
+    if (hasEmbeddedSource(raw)) {
+      return buildSourcePreservingPrompt(raw);
+    }
+    return raw;
   }
 
-  // Strip the old canned opener if the model still emits it.
   finalPrompt = finalPrompt.replace(
     /^give a clear, beginner-friendly overview of\s+/i,
     'Explain '
@@ -118,6 +121,20 @@ export async function enhancePromptUnified(
 ): Promise<UnifiedEnhancerResult> {
   const kind = input.kind ?? 'new';
   const raw = input.rawPrompt.trim();
+
+  // For large pasted docs, prefer a deterministic preserve wrapper to avoid
+  // the model dropping the source body.
+  if (kind === 'new' && hasEmbeddedSource(raw) && raw.length >= 800) {
+    return {
+      analysis: {
+        intent: 'Create output from user-provided source material',
+        missingInformation: [],
+        ambiguities: [],
+      },
+      finalPrompt: buildSourcePreservingPrompt(raw),
+    };
+  }
+
   const client = createOpenAIClient(input.openaiApiKey);
 
   const response = await client.chat.completions.create({
@@ -131,8 +148,10 @@ export async function enhancePromptUnified(
         role: 'user',
         content:
           kind === 'followup'
-            ? `Follow-up for the AI (not a question to the human):\n"${raw}"`
-            : `Raw Prompt: "${raw}"\n\nReturn a natural answer-ready prompt. Vary the wording. Never ask the human clarifying questions. Never use placeholders like [insert content here]. Do not default to "beginner-friendly overview".`,
+            ? `Follow-up for the AI:\n${raw}`
+            : hasEmbeddedSource(raw)
+              ? `The user pasted source material with a task. Improve the task instructions but KEEP the full source text inside finalPrompt.\n\n---\n${raw}\n---`
+              : `Raw Prompt:\n${raw}\n\nReturn a natural answer-ready prompt. Never drop user content. Never use placeholders.`,
       },
     ],
     response_format: { type: 'json_object' },
