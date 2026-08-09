@@ -1,8 +1,6 @@
 import { createOpenAIClient } from '../config/openai.js';
 import type { AnalysisResult } from './analyzer.js';
 import {
-  buildDirectTopicPrompt,
-  isShortTopicPrompt,
   looksLikeClarifyingQuestion,
   type PromptKind,
 } from '../utils/promptKind.js';
@@ -22,26 +20,33 @@ const SHARED_OUTPUT_RULES = `
 Critical rules for finalPrompt:
 - finalPrompt is sent TO an AI assistant. It must request an answer or action.
 - NEVER ask the human user questions.
-- FORBIDDEN phrases: "What aspects...", "Are you interested in...", "Would you like...", "Could you provide more...", "Please specify...", "Tell me more about what you want".
-- If input is a short topic, produce a direct teaching/overview request with sensible defaults.
-- Put uncertainties only in analysis.missingInformation — never inside finalPrompt as questions to the user.
+- FORBIDDEN phrases: "What aspects...", "Are you interested in...", "Would you like...", "Could you provide more...", "Please specify...".
+- Do NOT always start with the same opener (avoid repeating "Give a clear, beginner-friendly overview...").
+- Vary wording to match the user's topic and tone. Be natural.
+- Put uncertainties only in analysis.missingInformation — never as questions to the user inside finalPrompt.
 `;
 
 const NEW_PROMPT_SYSTEM = `
 You are an expert Prompt Enhancer.
 
 This is a NEW standalone request.
-
-Produce an answer-ready prompt the user can send to ChatGPT/Claude/Gemini.
+Turn the user's short or vague input into a natural, answer-ready prompt for ChatGPT/Claude/Gemini.
 
 ${SHARED_OUTPUT_RULES}
 
-Good:
-Raw: "AI and Quantum"
-finalPrompt: "Give a clear beginner-friendly overview of AI and quantum computing, how they relate, key ideas, and one simple example. Use short sections. Do not ask clarifying questions."
+Style guidance:
+- Match the user's energy: casual topic → natural request; technical topic → more precise ask.
+- You may ask for structure, examples, comparisons, pros/cons, steps, etc. when useful — but phrase them as instructions to the AI, not questions to the human.
+- Keep it concise. Don't over-template every prompt the same way.
 
-Bad:
-finalPrompt: "What aspects of AI and Quantum are you interested in discussing?"
+Examples of GOOD variety (do not copy verbatim every time):
+- Raw "black holes" → "Explain black holes: how they form, what an event horizon is, and one simple analogy. Keep it clear and avoid heavy math."
+- Raw "AI and Quantum" → "Compare AI and quantum computing: what each is, where they overlap, and one practical implication. Short sections, plain language."
+- Raw "plan a Goa trip" → "Plan a 3-day Goa trip on a moderate budget with day-by-day suggestions for stay, food, and activities."
+
+BAD:
+- "What aspects of AI and Quantum are you interested in discussing?"
+- Always using "Give a clear, beginner-friendly overview of X..."
 
 Return JSON:
 {
@@ -72,24 +77,31 @@ Return JSON:
 }
 `;
 
+function sanitizeFinalPrompt(kind: PromptKind, raw: string, candidate: string): string {
+  let finalPrompt = candidate.trim();
+
+  if (kind === 'followup' && finalPrompt.length > Math.max(280, raw.length * 3)) {
+    return raw;
+  }
+
+  if (looksLikeClarifyingQuestion(finalPrompt)) {
+    return kind === 'followup' ? raw : raw;
+  }
+
+  // Strip the old canned opener if the model still emits it.
+  finalPrompt = finalPrompt.replace(
+    /^give a clear, beginner-friendly overview of\s+/i,
+    'Explain '
+  );
+
+  return finalPrompt;
+}
+
 export async function enhancePromptUnified(
   input: UnifiedEnhancerInput
 ): Promise<UnifiedEnhancerResult> {
   const kind = input.kind ?? 'new';
   const raw = input.rawPrompt.trim();
-
-  // Deterministic path for short topics — avoids clarifying-question hallucinations.
-  if (kind === 'new' && isShortTopicPrompt(raw)) {
-    return {
-      analysis: {
-        intent: `Learn about or explore: ${raw}`,
-        missingInformation: ['Preferred depth/audience not specified'],
-        ambiguities: [],
-      },
-      finalPrompt: buildDirectTopicPrompt(raw),
-    };
-  }
-
   const client = createOpenAIClient(input.openaiApiKey);
 
   const response = await client.chat.completions.create({
@@ -104,7 +116,7 @@ export async function enhancePromptUnified(
         content:
           kind === 'followup'
             ? `Follow-up for the AI (not a question to the human):\n"${raw}"`
-            : `Raw Prompt: "${raw}"\n\nReturn an answer-ready prompt. Never ask the human clarifying questions.`,
+            : `Raw Prompt: "${raw}"\n\nReturn a natural answer-ready prompt. Vary the wording. Never ask the human clarifying questions. Do not default to "beginner-friendly overview".`,
       },
     ],
     response_format: { type: 'json_object' },
@@ -120,22 +132,12 @@ export async function enhancePromptUnified(
     throw new Error('Unified enhancer returned an incomplete response.');
   }
 
-  let finalPrompt = parsed.finalPrompt.trim();
-
-  if (kind === 'followup' && finalPrompt.length > Math.max(280, raw.length * 3)) {
-    finalPrompt = raw;
-  }
-
-  if (looksLikeClarifyingQuestion(finalPrompt)) {
-    finalPrompt = kind === 'followup' ? raw : buildDirectTopicPrompt(raw);
-  }
-
   return {
     analysis: {
       intent: parsed.analysis.intent,
       missingInformation: parsed.analysis.missingInformation ?? [],
       ambiguities: parsed.analysis.ambiguities ?? [],
     },
-    finalPrompt,
+    finalPrompt: sanitizeFinalPrompt(kind, raw, parsed.finalPrompt),
   };
 }

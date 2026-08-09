@@ -30,24 +30,6 @@ export function detectPromptKind(
   return 'new';
 }
 
-/** Short noun/topic prompts we can enhance reliably without asking questions. */
-export function isShortTopicPrompt(rawPrompt: string): boolean {
-  const prompt = rawPrompt.trim();
-  if (!prompt || isLikelyFollowUpText(prompt)) return false;
-
-  const wordCount = prompt.split(/\s+/).filter(Boolean).length;
-  return wordCount <= 8 && prompt.length <= 80 && !/[?]/.test(prompt);
-}
-
-export function buildDirectTopicPrompt(rawPrompt: string): string {
-  const topic = rawPrompt.trim().replace(/[?.!]+$/g, '');
-  return [
-    `Give a clear, beginner-friendly overview of ${topic}.`,
-    'Cover: what it is, why it matters, key concepts, and one simple example or analogy.',
-    'Use short sections and plain language. Do not ask me clarifying questions — just teach the topic.',
-  ].join(' ');
-}
-
 /** Detect bad enhancer outputs that ask the human for clarification. */
 export function looksLikeClarifyingQuestion(text: string): boolean {
   const t = text.trim();
@@ -57,8 +39,8 @@ export function looksLikeClarifyingQuestion(text: string): boolean {
     /\b(what aspects|which aspects|what kind of|what type of|what exactly|are you interested|would you like|do you want|tell me more about what|provide more (information|details)|please specify|could you provide more|can you provide more)\b/i.test(
       t
     ) ||
-    /\?$/.test(t) &&
+    (/\?$/.test(t) &&
       /\b(you|your)\b/i.test(t) &&
-      /\b(interested|prefer|want|mean|specify|clarify|aspects|details)\b/i.test(t)
+      /\b(interested|prefer|want|mean|specify|clarify|aspects|details)\b/i.test(t))
   );
 }
