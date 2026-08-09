@@ -7,90 +7,82 @@ Works for **any topic** (travel, writing, learning, work, coding, everyday quest
 ## How it works
 
 ```text
-You type: "plan a weekend trip to Manali"
+You type a short prompt
         ↓
-API enhances the prompt (1 LLM call by default)
+Extension sends it to the Prompt Enhancer API (with your OpenAI key)
         ↓
-Extension replaces the text and sends it
+API returns an improved, answer-ready prompt
         ↓
-ChatGPT / Claude / Gemini answers the improved prompt
+Extension replaces the chat input and sends it
 ```
+
+- **New prompts** → fuller enhancement  
+- **Follow-ups** (e.g. “make it shorter”) → light polish only, so the chat doesn’t lose context  
 
 ## Stack
 
 - TypeScript + Express API
 - OpenAI (`gpt-4o-mini`) for enhancement
 - Chrome extension (Manifest V3)
+- Hosted API example: `https://prompt-enhancer-production-7cbc.up.railway.app`
 
 ## Setup
 
-### 1. API
+### 1. API (local)
 
 ```bash
 cp .env.example .env
-# Add your OPENAI_API_KEY to .env
-
 npm install
 npm run dev
 ```
 
-Server runs at `http://localhost:3000`.
+Server: `http://localhost:3000`  
+Production start command: `npm start`
+
+`OPENAI_API_KEY` in `.env` is **optional** if users bring their own key via the extension.
 
 ### 2. Chrome extension
 
 1. Open `chrome://extensions`
 2. Enable **Developer mode**
-3. Click **Load unpacked**
-4. Select the `extension/` folder
-5. Open the extension popup and set:
-   - **Enhancer API URL** — your Railway URL (e.g. `https://your-app.up.railway.app`)
+3. Click **Load unpacked** → select `extension/`
+4. Open the popup and set:
+   - **Enhancer API URL** — defaults to the Railway URL (or use `http://localhost:3000` for local)
    - **Your OpenAI API key** — from [platform.openai.com](https://platform.openai.com) (stored only in your browser)
-   - **Enhancement mode** — Single or Multi
-6. Open ChatGPT / Claude / Gemini, hard-refresh, and type normally
+   - **Mode** — Single (1 call) or Multi (3 calls)
+5. Open ChatGPT / Claude / Gemini, hard-refresh, type normally
 
-Each user pays for their own OpenAI usage (bring-your-own-key). The hosted API does not need your personal key for end users.
+Each user pays for their own OpenAI usage (**BYOK**).
 
 ## API
 
 ### Enhance a prompt
 
 ```bash
-curl -X POST http://localhost:3000/api/enhance \
+curl -X POST https://prompt-enhancer-production-7cbc.up.railway.app/api/enhance \
   -H "Content-Type: application/json" \
-  -d '{"prompt": "plan a weekend trip to Manali"}'
+  -H "x-openai-api-key: sk-your-key" \
+  -d '{"prompt": "plan a weekend trip to Manali", "mode": "single"}'
 ```
 
-Response:
+Response includes `finalPrompt`, `analysis`, `llmCalls`, `mode`, and `kind` (`new` | `followup`).
 
-```json
-{
-  "originalPrompt": "plan a weekend trip to Manali",
-  "finalPrompt": "...",
-  "analysis": {
-    "intent": "...",
-    "missingInformation": [],
-    "ambiguities": []
-  },
-  "llmCalls": 1,
-  "mode": "single"
-}
-```
-
-### Enhance and forward to a provider
+### Enhance and forward
 
 ```bash
 curl -X POST http://localhost:3000/api/enhance-and-forward \
   -H "Content-Type: application/json" \
+  -H "x-openai-api-key: sk-your-key" \
   -d '{"prompt": "build login page", "provider": "openai"}'
 ```
 
-Supported `provider` values: `openai`, `anthropic`, `google`, `cursor`.
+Providers: `openai`, `anthropic`, `google`, `cursor`.
 
 ### Other endpoints
 
 | Method | Path | Description |
 |--------|------|-------------|
-| `GET` | `/health` | Health check |
+| `GET` | `/health` | Health check (`byok`, `serverKeyConfigured`) |
 | `GET` | `/api/providers` | List providers |
 | `POST` | `/api/enhance-and-chat` | Alias of enhance-and-forward |
 
@@ -100,36 +92,28 @@ Supported `provider` values: `openai`, `anthropic`, `google`, `cursor`.
 npm run enhance -- "explain black holes simply"
 ```
 
+(Uses server `OPENAI_API_KEY` from `.env`.)
+
 ## Pipeline modes
 
 | Mode | LLM calls | Notes |
 |------|-----------|--------|
-| `single` (default) | 1 | Analyze + enhance + polish in one call |
-| `multi` | 3 | Analyzer → Enhancer → Reviewer |
+| `single` (default) | 1 | One-shot enhance |
+| `multi` | 3 | Analyzer → Enhancer → Reviewer (new prompts only; follow-ups stay light) |
 
-Set in `.env`:
-
-```env
-PIPELINE_MODE=single
-```
-
-Or per request:
-
-```json
-{ "prompt": "...", "mode": "multi" }
-```
+Set in `.env` with `PIPELINE_MODE=single`, in the extension popup, or per request with `"mode": "multi"`.
 
 ## Environment
 
-Copy from `.env.example`:
-
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `OPENAI_API_KEY` | Yes | OpenAI key for enhancement |
+| `OPENAI_API_KEY` | No* | Optional server fallback; users normally send their own key |
 | `PORT` | No | Default `3000` |
 | `PIPELINE_MODE` | No | `single` or `multi` |
-| `ANTHROPIC_API_KEY` | No | For Claude auto-forward |
-| `GOOGLE_API_KEY` | No | For Gemini auto-forward |
+| `ANTHROPIC_API_KEY` | No | Claude auto-forward |
+| `GOOGLE_API_KEY` | No | Gemini auto-forward |
+
+\*Required for local CLI / server-only use without BYOK headers.
 
 Never commit `.env`. Use `.env.example` as the template.
 
@@ -145,8 +129,9 @@ Never commit `.env`. Use `.env.example` as the template.
 ```text
 src/
   agents/          # Analyzer, enhancer, reviewer, unified single-pass
-  orchestrator/    # Pipeline coordination
-  services/        # Provider forwarding (OpenAI, Anthropic, Google, Cursor)
+  orchestrator/    # Pipeline + follow-up detection
+  services/        # Provider forwarding
+  utils/           # Prompt kind helpers
   cli/             # Local CLI
   index.ts         # Express API
 extension/         # Chrome extension
@@ -155,19 +140,17 @@ privacy.html       # Privacy policy (Chrome Web Store)
 
 ## Privacy
 
-- Prompt text is sent to your configured Prompt Enhancer API so it can be rewritten.
-- Your **OpenAI API key** is stored in your browser and sent with each enhance request (BYOK). The server uses it for that request and is not meant to keep it permanently.
+- Prompt text is sent to the configured API to be rewritten.
+- Your **OpenAI API key** is stored in the browser and sent per request (BYOK). The server is not meant to keep it permanently.
 - Settings (API URL, mode) are stored in Chrome storage.
 
 Full policy: [`privacy.html`](./privacy.html)
 
-After GitHub Pages is enabled, the public URL will be:
+Public URL (GitHub Pages):
 
 ```text
 https://soorajsundar1505.github.io/prompt-enhancer/privacy.html
 ```
-
-Use that URL in the Chrome Web Store **Privacy** tab.
 
 ## License
 
