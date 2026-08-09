@@ -74,9 +74,20 @@ async function runMultiPass(
   openaiApiKey: string | undefined,
   kind: PromptKind
 ): Promise<Omit<OrchestratorResult, 'kind'>> {
-  // Follow-ups should stay light — never run the heavy 3-stage expansion.
+  // Follow-ups should never run the heavy 3-stage expansion (handled upstream as passthrough).
   if (kind === 'followup') {
-    return runSinglePass(rawPrompt, openaiApiKey, kind);
+    return {
+      originalPrompt: rawPrompt,
+      finalPrompt: rawPrompt,
+      analysis: {
+        intent: 'Conversational follow-up',
+        missingInformation: [],
+        ambiguities: [],
+      },
+      enhancedPrompt: rawPrompt,
+      llmCalls: 0,
+      mode: 'multi',
+    };
   }
 
   console.log('[Pipeline] Mode: multi (3 LLM calls)');
@@ -117,6 +128,24 @@ export async function runEnhancementPipeline(
 ): Promise<OrchestratorResult> {
   const mode = resolveMode(input.mode);
   const kind = detectPromptKind(input.rawPrompt, input.isFollowUp);
+
+  // Follow-ups pass through unchanged — rewriting them confuses the chat thread.
+  if (kind === 'followup') {
+    console.log('[Pipeline] Follow-up detected — skipping enhance (passthrough).');
+    return {
+      originalPrompt: input.rawPrompt,
+      finalPrompt: input.rawPrompt,
+      analysis: {
+        intent: 'Conversational follow-up',
+        missingInformation: [],
+        ambiguities: [],
+      },
+      enhancedPrompt: input.rawPrompt,
+      llmCalls: 0,
+      mode,
+      kind,
+    };
+  }
 
   const result =
     mode === 'multi'

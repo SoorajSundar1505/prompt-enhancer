@@ -17,7 +17,7 @@ Extension replaces the chat input and sends it
 ```
 
 - **New prompts** → fuller enhancement  
-- **Follow-ups** (e.g. “make it shorter”) → light polish only, so the chat doesn’t lose context  
+- **Follow-ups** (e.g. “make it shorter”) → sent as written (no rewrite), so the chat stays clear  
 
 ## Stack
 
@@ -99,7 +99,7 @@ npm run enhance -- "explain black holes simply"
 | Mode | LLM calls | Notes |
 |------|-----------|--------|
 | `single` (default) | 1 | One-shot enhance |
-| `multi` | 3 | Analyzer → Enhancer → Reviewer (new prompts only; follow-ups stay light) |
+| `multi` | 3 | Analyzer → Enhancer → Reviewer (new prompts only; follow-ups are never rewritten) |
 
 Set in `.env` with `PIPELINE_MODE=single`, in the extension popup, or per request with `"mode": "multi"`.
 
