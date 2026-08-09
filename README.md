@@ -8,7 +8,7 @@ Works for **any topic** (travel, writing, learning, work, coding, everyday quest
 
 Watch a short walkthrough:
 
-[demos/Prompt-Enhancer.mp4](.demos/Prompt_Enhance_New.mp4)
+[demos/Prompt_Enhance_New.mp4](./demos/Prompt_Enhance_New.mp4)
 
 ## How it works
 
