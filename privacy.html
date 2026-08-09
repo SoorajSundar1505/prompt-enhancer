@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Privacy Policy — Prompt Enhancer</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f7faf9;
+        --card: #ffffff;
+        --text: #14231f;
+        --muted: #4d5f5a;
+        --accent: #0f766e;
+        --line: #d7e3df;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: Georgia, "Times New Roman", serif;
+        background:
+          radial-gradient(circle at top left, rgba(15, 118, 110, 0.08), transparent 40%),
+          var(--bg);
+        color: var(--text);
+        line-height: 1.65;
+      }
+
+      main {
+        width: min(760px, calc(100% - 2rem));
+        margin: 2.5rem auto 4rem;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        padding: 2rem 1.5rem;
+        box-shadow: 0 12px 40px rgba(20, 35, 31, 0.06);
+      }
+
+      h1,
+      h2 {
+        font-family: "Avenir Next", "Segoe UI", sans-serif;
+        letter-spacing: -0.02em;
+      }
+
+      h1 {
+        margin: 0 0 0.4rem;
+        font-size: 2rem;
+        color: var(--accent);
+      }
+
+      h2 {
+        margin: 2rem 0 0.75rem;
+        font-size: 1.15rem;
+      }
+
+      p,
+      li {
+        color: var(--muted);
+      }
+
+      .meta {
+        margin: 0 0 1.5rem;
+        font-family: "Avenir Next", "Segoe UI", sans-serif;
+        font-size: 0.92rem;
+        color: var(--muted);
+      }
+
+      ul {
+        padding-left: 1.2rem;
+      }
+
+      li + li {
+        margin-top: 0.4rem;
+      }
+
+      a {
+        color: var(--accent);
+      }
+
+      footer {
+        margin-top: 2.5rem;
+        padding-top: 1rem;
+        border-top: 1px solid var(--line);
+        font-family: "Avenir Next", "Segoe UI", sans-serif;
+        font-size: 0.9rem;
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Privacy Policy</h1>
+      <p class="meta">
+        Product: <strong>Prompt Enhancer</strong> (Chrome Extension)<br />
+        Effective date: August 9, 2026<br />
+        Last updated: August 9, 2026
+      </p>
+
+      <p>
+        This Privacy Policy explains how the Prompt Enhancer Chrome extension
+        (“Extension,” “we,” “us”) handles information when you use it on
+        supported AI chat websites such as ChatGPT, Claude, Gemini, and similar
+        services.
+      </p>
+
+      <h2>1. What Prompt Enhancer does</h2>
+      <p>
+        Prompt Enhancer improves the text you type into supported AI chat
+        websites before it is sent. When you press Enter or click Send, the
+        Extension may:
+      </p>
+      <ul>
+        <li>Read the text in the chat input box</li>
+        <li>Send that text to a Prompt Enhancer API you configure</li>
+        <li>Replace the input with an enhanced prompt</li>
+        <li>Submit the enhanced prompt to the chat website</li>
+      </ul>
+
+      <h2>2. Information we process</h2>
+      <p>Depending on how you use the Extension, we may process:</p>
+      <ul>
+        <li>
+          <strong>Prompt content:</strong> the text you enter into the chat box
+          so it can be analyzed and rewritten
+        </li>
+        <li>
+          <strong>Extension settings:</strong> values stored in Chrome storage,
+          such as your API URL and enhancement mode (Single or Multi)
+        </li>
+        <li>
+          <strong>Technical status data:</strong> basic success/error information
+          needed to show enhancement status in the browser
+        </li>
+      </ul>
+      <p>
+        We do <strong>not</strong> intentionally collect your name, email,
+        payment details, browsing history, or precise location through this
+        Extension.
+      </p>
+
+      <h2>3. How information is used</h2>
+      <p>Processed information is used only to:</p>
+      <ul>
+        <li>Enhance and return an improved prompt</li>
+        <li>Apply your chosen settings (API URL and mode)</li>
+        <li>Show status messages in the Extension UI</li>
+        <li>Maintain and debug the enhancement service</li>
+      </ul>
+      <p>
+        We do not sell your personal information. We do not use your prompts for
+        advertising.
+      </p>
+
+      <h2>4. Where information is sent</h2>
+      <p>
+        When enhancement runs, your prompt is sent to the Prompt Enhancer API
+        URL configured in the Extension popup (for local development this is
+        often <code>http://localhost:3000</code>; for production it may be a
+        hosted HTTPS API).
+      </p>
+      <p>
+        The API may use third-party AI providers (for example OpenAI, and
+        optionally Anthropic or Google if those forwarding features are enabled)
+        to generate the enhanced prompt. Those providers process the prompt
+        according to their own privacy policies.
+      </p>
+      <p>
+        The Extension also interacts with the AI chat websites you visit (such
+        as ChatGPT, Claude, or Gemini) only to read/replace the chat input and
+        trigger send. Those websites process messages under their own policies.
+      </p>
+
+      <h2>5. Permissions and site access</h2>
+      <p>The Extension requests access to supported chat websites so it can:</p>
+      <ul>
+        <li>Detect the chat input and send controls</li>
+        <li>Intercept submit actions</li>
+        <li>Insert the enhanced prompt before sending</li>
+      </ul>
+      <p>
+        It uses Chrome storage to save your preferences locally in your browser.
+      </p>
+
+      <h2>6. Data retention</h2>
+      <ul>
+        <li>
+          <strong>In your browser:</strong> settings remain until you clear
+          extension data or uninstall the Extension
+        </li>
+        <li>
+          <strong>On the API server:</strong> prompts are processed to generate a
+          response. Unless you operate a custom server that stores logs, prompts
+          are not intended to be kept as a permanent user profile
+        </li>
+        <li>
+          <strong>Third-party AI providers:</strong> retention is controlled by
+          those providers’ policies and account settings
+        </li>
+      </ul>
+      <p>
+        If you self-host the API, you are responsible for your own server logs
+        and retention practices.
+      </p>
+
+      <h2>7. Data sharing</h2>
+      <p>We share prompt content only as needed to provide the service:</p>
+      <ul>
+        <li>With your configured Prompt Enhancer API</li>
+        <li>With AI model providers used by that API to enhance prompts</li>
+        <li>If required by law or to protect against abuse/security threats</li>
+      </ul>
+
+      <h2>8. Children’s privacy</h2>
+      <p>
+        Prompt Enhancer is not directed to children under 13, and we do not
+        knowingly collect personal information from children under 13.
+      </p>
+
+      <h2>9. Your choices</h2>
+      <ul>
+        <li>You can uninstall the Extension at any time</li>
+        <li>You can change or clear the API URL and mode in the popup</li>
+        <li>
+          You can stop enhancement by disabling or removing the Extension
+        </li>
+        <li>
+          If you self-host, you control whether prompts are logged on your
+          server
+        </li>
+      </ul>
+
+      <h2>10. Security</h2>
+      <p>
+        We take reasonable technical measures to protect data in transit and
+        processing. No method of transmission or storage is 100% secure. Use a
+        trusted API endpoint (preferably HTTPS in production) and protect your
+        API keys.
+      </p>
+
+      <h2>11. Third-party services</h2>
+      <p>
+        This Extension interoperates with third-party services. Their handling
+        of data is governed by their own policies, including but not limited to:
+      </p>
+      <ul>
+        <li>OpenAI</li>
+        <li>Anthropic (if enabled)</li>
+        <li>Google (if enabled)</li>
+        <li>The AI chat websites where the Extension runs</li>
+      </ul>
+
+      <h2>12. Changes to this policy</h2>
+      <p>
+        We may update this Privacy Policy from time to time. The “Last updated”
+        date at the top will change when revisions are made. Continued use of
+        the Extension after updates means you accept the revised policy.
+      </p>
+
+      <h2>13. Contact</h2>
+      <p>
+        If you have questions about this Privacy Policy or the Extension, contact
+        the developer through the GitHub repository for Prompt Enhancer:
+      </p>
+      <p>
+        <a href="https://github.com/SoorajSundar1505/prompt-enhancer"
+          >https://github.com/SoorajSundar1505/prompt-enhancer</a
+        >
+      </p>
+
+      <footer>
+        Prompt Enhancer — Privacy Policy<br />
+        This page is provided for Chrome Web Store listing and user transparency.
+      </footer>
+    </main>
+  </body>
+</html>

@@ -148,7 +148,22 @@ src/
   cli/             # Local CLI
   index.ts         # Express API
 extension/         # Chrome extension
+privacy.html       # Privacy policy (Chrome Web Store)
 ```
+
+## Privacy
+
+Prompt text is sent to your configured Prompt Enhancer API so it can be rewritten. Settings (API URL, mode) are stored in Chrome storage.
+
+Full policy: [`privacy.html`](./privacy.html)
+
+After GitHub Pages is enabled, the public URL will be:
+
+```text
+https://soorajsundar1505.github.io/prompt-enhancer/privacy.html
+```
+
+Use that URL in the Chrome Web Store **Privacy** tab.
 
 ## License
 
