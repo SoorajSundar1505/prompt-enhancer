@@ -22,6 +22,8 @@ Rules:
 - Use the analysis to fill gaps with sensible, topic-appropriate defaults — never force coding/tech assumptions onto non-tech prompts.
 - Match depth and structure to the request: a simple question needs a tight enhancement; a complex project can be more structured.
 - Prefer natural, actionable language over rigid corporate templates.
+- The enhanced prompt must instruct the AI to answer/do the task. NEVER ask the human user for more information (forbidden: "Could you provide more...", "What aspects would you like...").
+- Put gaps in the analysis only; still produce an answer-ready prompt.
 
 When structure helps, use only the sections that fit the topic, for example:
 1. Context — Relevant background, audience, and assumptions
