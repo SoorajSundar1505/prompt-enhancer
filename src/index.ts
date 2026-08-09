@@ -123,7 +123,7 @@ app.post('/api/enhance-and-chat', handleEnhanceAndForward);
 
 app.post('/api/enhance', async (req: Request, res: Response) => {
   try {
-    const { prompt, mode } = req.body;
+    const { prompt, mode, isFollowUp } = req.body;
     const openaiApiKey = extractOpenAIApiKey(req);
 
     if (!prompt || typeof prompt !== 'string' || prompt.trim().length === 0) {
@@ -144,6 +144,7 @@ app.post('/api/enhance', async (req: Request, res: Response) => {
       rawPrompt: prompt.trim(),
       mode: pipelineMode,
       openaiApiKey,
+      isFollowUp: typeof isFollowUp === 'boolean' ? isFollowUp : undefined,
     });
 
     res.json({
@@ -152,6 +153,7 @@ app.post('/api/enhance', async (req: Request, res: Response) => {
       analysis: result.analysis,
       llmCalls: result.llmCalls,
       mode: result.mode,
+      kind: result.kind,
     });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Unknown error';

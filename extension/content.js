@@ -108,6 +108,8 @@
   let isEnhancing = false;
   let allowNativeSubmit = false;
   let hideTimer = null;
+  // Tracks messages in this tab so 2nd+ prompts are treated as follow-ups.
+  let messagesSentInSession = 0;
 
   function getSiteConfig() {
     const host = window.location.hostname.replace(/^www\./, '');
@@ -214,19 +216,22 @@
     el.dispatchEvent(new InputEvent('input', { bubbles: true }));
   }
 
-  function enhanceViaBackground(prompt) {
+  function enhanceViaBackground(prompt, isFollowUp) {
     return new Promise(function (resolve, reject) {
-      chrome.runtime.sendMessage({ type: 'ENHANCE_PROMPT', prompt: prompt }, function (response) {
-        if (chrome.runtime.lastError) {
-          reject(new Error(chrome.runtime.lastError.message));
-          return;
+      chrome.runtime.sendMessage(
+        { type: 'ENHANCE_PROMPT', prompt: prompt, isFollowUp: !!isFollowUp },
+        function (response) {
+          if (chrome.runtime.lastError) {
+            reject(new Error(chrome.runtime.lastError.message));
+            return;
+          }
+          if (!response || !response.ok) {
+            reject(new Error((response && response.error) || 'Enhancement failed'));
+            return;
+          }
+          resolve(response.finalPrompt);
         }
-        if (!response || !response.ok) {
-          reject(new Error((response && response.error) || 'Enhancement failed'));
-          return;
-        }
-        resolve(response.finalPrompt);
-      });
+      );
     });
   }
 
@@ -257,12 +262,13 @@
     event.stopImmediatePropagation();
 
     isEnhancing = true;
-    showBadge('Enhancing your prompt...');
+    var isFollowUp = messagesSentInSession > 0;
+    showBadge(isFollowUp ? 'Polishing follow-up...' : 'Enhancing your prompt...');
 
     try {
-      var finalPrompt = await enhanceViaBackground(rawPrompt);
+      var finalPrompt = await enhanceViaBackground(rawPrompt, isFollowUp);
       setInputText(input, finalPrompt);
-      showBadge('Prompt enhanced — sending...');
+      showBadge(isFollowUp ? 'Follow-up ready — sending...' : 'Prompt enhanced — sending...');
 
       await sleep(150);
 
@@ -276,6 +282,7 @@
         );
       }
 
+      messagesSentInSession += 1;
       hideBadge(1500);
     } catch (error) {
       showBadge(

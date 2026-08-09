@@ -39,6 +39,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         body: JSON.stringify({
           prompt: message.prompt,
           mode: pipelineMode,
+          isFollowUp: Boolean(message.isFollowUp),
         }),
       });
 

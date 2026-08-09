@@ -2,6 +2,7 @@ import { analyzePrompt, type AnalysisResult } from '../agents/analyzer.js';
 import { enhancePrompt } from '../agents/enhancer.js';
 import { reviewPrompt } from '../agents/reviewer.js';
 import { enhancePromptUnified } from '../agents/unified.js';
+import { detectPromptKind, type PromptKind } from '../utils/promptKind.js';
 import {
   forwardToProvider,
   type ChatProvider,
@@ -16,6 +17,8 @@ export interface OrchestratorInput {
   mode?: PipelineMode;
   /** User-provided OpenAI key (BYOK). Falls back to server OPENAI_API_KEY. */
   openaiApiKey?: string;
+  /** Explicit follow-up flag from the client (e.g. 2nd+ message in a tab). */
+  isFollowUp?: boolean;
 }
 
 export interface OrchestratorResult {
@@ -25,6 +28,7 @@ export interface OrchestratorResult {
   enhancedPrompt: string;
   llmCalls: number;
   mode: PipelineMode;
+  kind: PromptKind;
 }
 
 export interface AutoForwardInput extends OrchestratorInput {
@@ -42,14 +46,16 @@ function resolveMode(mode?: PipelineMode): PipelineMode {
 
 async function runSinglePass(
   rawPrompt: string,
-  openaiApiKey?: string
-): Promise<OrchestratorResult> {
-  console.log('[Pipeline] Mode: single (1 LLM call)');
+  openaiApiKey: string | undefined,
+  kind: PromptKind
+): Promise<Omit<OrchestratorResult, 'kind'>> {
+  console.log(`[Pipeline] Mode: single | kind: ${kind}`);
   console.log(`[Pipeline] Original prompt: "${rawPrompt}"`);
 
   const { analysis, finalPrompt } = await enhancePromptUnified({
     rawPrompt,
     openaiApiKey,
+    kind,
   });
   console.log('[Pipeline] Analysis + final prompt ready in one call.');
 
@@ -65,8 +71,14 @@ async function runSinglePass(
 
 async function runMultiPass(
   rawPrompt: string,
-  openaiApiKey?: string
-): Promise<OrchestratorResult> {
+  openaiApiKey: string | undefined,
+  kind: PromptKind
+): Promise<Omit<OrchestratorResult, 'kind'>> {
+  // Follow-ups should stay light — never run the heavy 3-stage expansion.
+  if (kind === 'followup') {
+    return runSinglePass(rawPrompt, openaiApiKey, kind);
+  }
+
   console.log('[Pipeline] Mode: multi (3 LLM calls)');
   console.log(`[Pipeline] Original prompt: "${rawPrompt}"`);
 
@@ -104,13 +116,15 @@ export async function runEnhancementPipeline(
   input: OrchestratorInput
 ): Promise<OrchestratorResult> {
   const mode = resolveMode(input.mode);
+  const kind = detectPromptKind(input.rawPrompt, input.isFollowUp);
+
   const result =
     mode === 'multi'
-      ? await runMultiPass(input.rawPrompt, input.openaiApiKey)
-      : await runSinglePass(input.rawPrompt, input.openaiApiKey);
+      ? await runMultiPass(input.rawPrompt, input.openaiApiKey, kind)
+      : await runSinglePass(input.rawPrompt, input.openaiApiKey, kind);
 
-  console.log(`[Pipeline] Complete — ${result.llmCalls} LLM call(s).`);
-  return result;
+  console.log(`[Pipeline] Complete — kind=${kind}, ${result.llmCalls} LLM call(s).`);
+  return { ...result, kind };
 }
 
 export async function runEnhancementAndForward(
