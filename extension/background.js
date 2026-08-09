@@ -1,8 +1,16 @@
 const DEFAULT_API_URL = 'http://localhost:3000';
+const DEFAULT_PIPELINE_MODE = 'single';
 
-async function getApiUrl() {
-  const { apiUrl } = await chrome.storage.sync.get({ apiUrl: DEFAULT_API_URL });
-  return apiUrl.replace(/\/$/, '');
+async function getSettings() {
+  const { apiUrl, pipelineMode } = await chrome.storage.sync.get({
+    apiUrl: DEFAULT_API_URL,
+    pipelineMode: DEFAULT_PIPELINE_MODE,
+  });
+
+  return {
+    apiUrl: apiUrl.replace(/\/$/, ''),
+    pipelineMode: pipelineMode === 'multi' ? 'multi' : 'single',
+  };
 }
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
@@ -12,11 +20,14 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 
   (async () => {
     try {
-      const apiUrl = await getApiUrl();
+      const { apiUrl, pipelineMode } = await getSettings();
       const response = await fetch(`${apiUrl}/api/enhance`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt: message.prompt }),
+        body: JSON.stringify({
+          prompt: message.prompt,
+          mode: pipelineMode,
+        }),
       });
 
       if (!response.ok) {
@@ -25,7 +36,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       }
 
       const data = await response.json();
-      sendResponse({ ok: true, finalPrompt: data.finalPrompt });
+      sendResponse({ ok: true, finalPrompt: data.finalPrompt, mode: data.mode });
     } catch (error) {
       sendResponse({
         ok: false,

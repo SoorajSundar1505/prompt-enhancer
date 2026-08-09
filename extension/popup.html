@@ -11,7 +11,7 @@
       }
       h1 {
         font-size: 14px;
-        margin: 0 0 8px;
+        margin: 0 0 10px;
       }
       label {
         display: block;
@@ -19,7 +19,8 @@
         margin-bottom: 4px;
         color: #444;
       }
-      input {
+      input[type='text'],
+      select {
         width: 100%;
         box-sizing: border-box;
         padding: 6px 8px;
@@ -29,6 +30,12 @@
         width: 100%;
         padding: 8px;
         cursor: pointer;
+      }
+      .hint {
+        margin: -4px 0 10px;
+        font-size: 11px;
+        color: #666;
+        line-height: 1.35;
       }
       .status {
         margin-top: 8px;
@@ -45,13 +52,24 @@
   </head>
   <body>
     <h1>Prompt Enhancer</h1>
+
     <label for="apiUrl">Enhancer API URL</label>
     <input id="apiUrl" type="text" placeholder="http://localhost:3000" />
+
+    <label for="pipelineMode">Enhancement mode</label>
+    <select id="pipelineMode">
+      <option value="single">Single (faster, 1 AI call)</option>
+      <option value="multi">Multi (higher quality, 3 AI calls)</option>
+    </select>
+    <p class="hint">
+      Single is default. Multi runs Analyzer → Enhancer → Reviewer for more polished prompts.
+    </p>
+
     <button id="save">Save</button>
     <p class="status" id="status"></p>
     <ul>
-      <li>Web: ChatGPT, Claude, Gemini, Poe, Perplexity, Copilot, Meta AI, Grok</li>
-      <li>Cursor desktop: run <code>npm run install:cursor-hook</code></li>
+      <li>Works on ChatGPT, Claude, Gemini, and other supported chat sites</li>
+      <li>API must be running: <code>npm run dev</code></li>
     </ul>
     <script src="popup.js"></script>
   </body>
