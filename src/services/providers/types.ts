@@ -5,6 +5,7 @@ export type ChatProvider = (typeof CHAT_PROVIDERS)[number];
 export interface ForwardInput {
   prompt: string;
   model?: string;
+  openaiApiKey?: string;
 }
 
 export interface ForwardResult {

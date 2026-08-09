@@ -1,22 +1,36 @@
 const apiUrlInput = document.getElementById('apiUrl');
+const openaiApiKeyInput = document.getElementById('openaiApiKey');
 const pipelineModeSelect = document.getElementById('pipelineMode');
 const statusEl = document.getElementById('status');
 
-chrome.storage.sync.get(
-  { apiUrl: 'http://localhost:3000', pipelineMode: 'single' },
-  ({ apiUrl, pipelineMode }) => {
-    apiUrlInput.value = apiUrl;
-    pipelineModeSelect.value = pipelineMode === 'multi' ? 'multi' : 'single';
-  }
-);
+const DEFAULT_API_URL = 'http://localhost:3000';
+
+Promise.all([
+  chrome.storage.sync.get({ apiUrl: DEFAULT_API_URL, pipelineMode: 'single' }),
+  chrome.storage.local.get({ openaiApiKey: '' }),
+]).then(([sync, local]) => {
+  apiUrlInput.value = sync.apiUrl || DEFAULT_API_URL;
+  pipelineModeSelect.value = sync.pipelineMode === 'multi' ? 'multi' : 'single';
+  openaiApiKeyInput.value = local.openaiApiKey || '';
+});
 
 document.getElementById('save').addEventListener('click', async () => {
-  const apiUrl = apiUrlInput.value.trim() || 'http://localhost:3000';
+  const apiUrl = apiUrlInput.value.trim() || DEFAULT_API_URL;
   const pipelineMode = pipelineModeSelect.value === 'multi' ? 'multi' : 'single';
+  const openaiApiKey = openaiApiKeyInput.value.trim();
+
+  if (!openaiApiKey) {
+    statusEl.style.color = '#c0392b';
+    statusEl.textContent = 'Add your OpenAI API key to use Prompt Enhancer.';
+    return;
+  }
 
   await chrome.storage.sync.set({ apiUrl, pipelineMode });
+  await chrome.storage.local.set({ openaiApiKey });
+
+  statusEl.style.color = '#0a7';
   statusEl.textContent =
     pipelineMode === 'multi'
-      ? 'Saved. Multi mode on (3 AI calls per prompt).'
-      : 'Saved. Single mode on (1 AI call per prompt).';
+      ? 'Saved. Multi mode on — using your OpenAI key.'
+      : 'Saved. Single mode on — using your OpenAI key.';
 });

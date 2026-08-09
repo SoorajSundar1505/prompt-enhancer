@@ -7,7 +7,7 @@
       body {
         font-family: system-ui, sans-serif;
         margin: 12px;
-        width: 280px;
+        width: 300px;
       }
       h1 {
         font-size: 14px;
@@ -20,6 +20,7 @@
         color: #444;
       }
       input[type='text'],
+      input[type='password'],
       select {
         width: 100%;
         box-sizing: border-box;
@@ -53,8 +54,19 @@
   <body>
     <h1>Prompt Enhancer</h1>
 
-    <label for="apiUrl">Enhancer API URL</label>
-    <input id="apiUrl" type="text" placeholder="http://localhost:3000" />
+    <label for="apiUrl">Enhancer API URL (Railway)</label>
+    <input id="apiUrl" type="text" placeholder="https://your-app.up.railway.app" />
+
+    <label for="openaiApiKey">Your OpenAI API key</label>
+    <input
+      id="openaiApiKey"
+      type="password"
+      placeholder="sk-..."
+      autocomplete="off"
+    />
+    <p class="hint">
+      Stored only in your browser. Your key is sent to the API for each enhance request — we don't keep it on the server.
+    </p>
 
     <label for="pipelineMode">Enhancement mode</label>
     <select id="pipelineMode">
@@ -62,14 +74,14 @@
       <option value="multi">Multi (higher quality, 3 AI calls)</option>
     </select>
     <p class="hint">
-      Single is default. Multi runs Analyzer → Enhancer → Reviewer for more polished prompts.
+      Single is default. Multi runs Analyzer → Enhancer → Reviewer.
     </p>
 
     <button id="save">Save</button>
     <p class="status" id="status"></p>
     <ul>
       <li>Works on ChatGPT, Claude, Gemini, and other supported chat sites</li>
-      <li>API must be running: <code>npm run dev</code></li>
+      <li>Get a key at <code>platform.openai.com</code></li>
     </ul>
     <script src="popup.js"></script>
   </body>

@@ -1,8 +1,9 @@
-import { openai } from '../config/openai.js';
+import { createOpenAIClient } from '../config/openai.js';
 import type { AnalysisResult } from './analyzer.js';
 
 export interface UnifiedEnhancerInput {
   rawPrompt: string;
+  openaiApiKey?: string;
 }
 
 export interface UnifiedEnhancerResult {
@@ -39,7 +40,9 @@ Return strictly JSON:
 export async function enhancePromptUnified(
   input: UnifiedEnhancerInput
 ): Promise<UnifiedEnhancerResult> {
-  const response = await openai.chat.completions.create({
+  const client = createOpenAIClient(input.openaiApiKey);
+
+  const response = await client.chat.completions.create({
     model: 'gpt-4o-mini',
     messages: [
       { role: 'system', content: UNIFIED_SYSTEM_PROMPT },

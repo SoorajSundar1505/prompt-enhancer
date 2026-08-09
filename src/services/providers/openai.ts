@@ -1,4 +1,4 @@
-import { openai } from '../../config/openai.js';
+import { createOpenAIClient } from '../../config/openai.js';
 import type { ForwardInput, ForwardResult, ProviderHandler } from './types.js';
 
 const DEFAULT_MODEL = process.env.OPENAI_CHAT_MODEL ?? 'gpt-4o-mini';
@@ -13,9 +13,10 @@ export const openaiProvider: ProviderHandler = {
   },
 
   async forward(input: ForwardInput): Promise<ForwardResult> {
+    const client = createOpenAIClient(input.openaiApiKey);
     const model = input.model ?? DEFAULT_MODEL;
 
-    const response = await openai.chat.completions.create({
+    const response = await client.chat.completions.create({
       model,
       messages: [{ role: 'user', content: input.prompt }],
     });

@@ -1,8 +1,9 @@
-import { openai } from '../config/openai.js';
+import { createOpenAIClient } from '../config/openai.js';
 
 export interface ReviewerInput {
   rawPrompt: string;
   enhancedPrompt: string;
+  openaiApiKey?: string;
 }
 
 export interface ReviewerResult {
@@ -27,6 +28,8 @@ Return your response strictly in JSON format:
 `;
 
 export async function reviewPrompt(input: ReviewerInput): Promise<ReviewerResult> {
+  const client = createOpenAIClient(input.openaiApiKey);
+
   const userContent = `
 Raw Prompt: "${input.rawPrompt}"
 
@@ -34,7 +37,7 @@ Enhanced Prompt:
 ${input.enhancedPrompt}
 `.trim();
 
-  const response = await openai.chat.completions.create({
+  const response = await client.chat.completions.create({
     model: 'gpt-4o-mini',
     messages: [
       { role: 'system', content: REVIEWER_SYSTEM_PROMPT },

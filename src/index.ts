@@ -7,10 +7,31 @@ import { isChatProvider, listProviders } from './services/chat.js';
 const app = express();
 const port = process.env.PORT || 3000;
 
+function extractOpenAIApiKey(req: Request): string | undefined {
+  const headerKey = req.header('x-openai-api-key')?.trim();
+  if (headerKey) return headerKey;
+
+  const auth = req.header('authorization');
+  if (auth?.toLowerCase().startsWith('bearer ')) {
+    const token = auth.slice(7).trim();
+    if (token) return token;
+  }
+
+  const bodyKey = req.body?.openaiApiKey;
+  if (typeof bodyKey === 'string' && bodyKey.trim()) {
+    return bodyKey.trim();
+  }
+
+  return undefined;
+}
+
 app.use((req, res, next) => {
   res.header('Access-Control-Allow-Origin', '*');
   res.header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.header('Access-Control-Allow-Headers', 'Content-Type');
+  res.header(
+    'Access-Control-Allow-Headers',
+    'Content-Type, Authorization, x-openai-api-key'
+  );
 
   if (req.method === 'OPTIONS') {
     res.sendStatus(204);
@@ -20,10 +41,15 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use(express.json());
+app.use(express.json({ limit: '1mb' }));
 
 app.get('/health', (_req: Request, res: Response) => {
-  res.json({ status: 'OK', message: 'Prompt enhancer is running' });
+  res.json({
+    status: 'OK',
+    message: 'Prompt enhancer is running',
+    byok: true,
+    serverKeyConfigured: Boolean(process.env.OPENAI_API_KEY),
+  });
 });
 
 app.get('/api/providers', (_req: Request, res: Response) => {
@@ -33,13 +59,14 @@ app.get('/api/providers', (_req: Request, res: Response) => {
 app.post('/test-analyzer', async (req: Request, res: Response) => {
   try {
     const { prompt } = req.body;
+    const openaiApiKey = extractOpenAIApiKey(req);
 
     if (!prompt) {
       res.status(400).json({ error: 'Prompt should be given' });
       return;
     }
 
-    const result = await analyzePrompt({ rawPrompt: prompt });
+    const result = await analyzePrompt({ rawPrompt: prompt, openaiApiKey });
     res.json(result);
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Unknown error';
@@ -62,6 +89,7 @@ function buildForwardResponse(result: Awaited<ReturnType<typeof runEnhancementAn
 async function handleEnhanceAndForward(req: Request, res: Response) {
   try {
     const { prompt, provider = 'openai', model } = req.body;
+    const openaiApiKey = extractOpenAIApiKey(req);
 
     if (!prompt || typeof prompt !== 'string' || prompt.trim().length === 0) {
       res.status(400).json({ error: 'Missing or invalid "prompt" field. Expected a non-empty string.' });
@@ -79,6 +107,7 @@ async function handleEnhanceAndForward(req: Request, res: Response) {
       rawPrompt: prompt.trim(),
       provider,
       model: typeof model === 'string' ? model : undefined,
+      openaiApiKey,
     });
 
     res.json(buildForwardResponse(result));
@@ -89,18 +118,24 @@ async function handleEnhanceAndForward(req: Request, res: Response) {
   }
 }
 
-// Primary endpoint — works for all chat apps
 app.post('/api/enhance-and-forward', handleEnhanceAndForward);
-
-// Backward-compatible alias (defaults to openai)
 app.post('/api/enhance-and-chat', handleEnhanceAndForward);
 
 app.post('/api/enhance', async (req: Request, res: Response) => {
   try {
     const { prompt, mode } = req.body;
+    const openaiApiKey = extractOpenAIApiKey(req);
 
     if (!prompt || typeof prompt !== 'string' || prompt.trim().length === 0) {
       res.status(400).json({ error: 'Missing or invalid "prompt" field. Expected a non-empty string.' });
+      return;
+    }
+
+    if (!openaiApiKey && !process.env.OPENAI_API_KEY) {
+      res.status(401).json({
+        error:
+          'OpenAI API key required. Add your key in the extension popup, or set OPENAI_API_KEY on the server.',
+      });
       return;
     }
 
@@ -108,6 +143,7 @@ app.post('/api/enhance', async (req: Request, res: Response) => {
     const result = await runEnhancementPipeline({
       rawPrompt: prompt.trim(),
       mode: pipelineMode,
+      openaiApiKey,
     });
 
     res.json({
@@ -126,11 +162,18 @@ app.post('/api/enhance', async (req: Request, res: Response) => {
 
 app.listen(port, async () => {
   console.log(`Server is running on http://localhost:${port}`);
+  console.log(
+    process.env.OPENAI_API_KEY
+      ? 'Server OPENAI_API_KEY is set (optional fallback).'
+      : 'No server OPENAI_API_KEY — users must provide their own key (BYOK).'
+  );
 
-  try {
-    const models = await openai.models.list();
-    console.log(`OpenAI API connected successfully! ${models.data.length} models available.`);
-  } catch {
-    console.error('Failed to connect to OpenAI API.');
+  if (openai) {
+    try {
+      const models = await openai.models.list();
+      console.log(`OpenAI API connected successfully! ${models.data.length} models available.`);
+    } catch {
+      console.error('Failed to connect to OpenAI API with server key.');
+    }
   }
 });

@@ -1,8 +1,8 @@
-import { openai } from '../config/openai.js';
+import { createOpenAIClient } from '../config/openai.js';
 
-// Define explicit TypeScript interfaces for inputs and outputs
 export interface AnalyzerInput {
   rawPrompt: string;
+  openaiApiKey?: string;
 }
 
 export interface AnalysisResult {
@@ -31,13 +31,15 @@ Return your response strictly in JSON format with the following keys:
 `;
 
 export async function analyzePrompt(input: AnalyzerInput): Promise<AnalysisResult> {
-  const response = await openai.chat.completions.create({
+  const client = createOpenAIClient(input.openaiApiKey);
+
+  const response = await client.chat.completions.create({
     model: 'gpt-4o-mini',
     messages: [
       { role: 'system', content: ANALYZER_SYSTEM_PROMPT },
-      { role: 'user', content: `Raw Prompt: "${input.rawPrompt}"` }
+      { role: 'user', content: `Raw Prompt: "${input.rawPrompt}"` },
     ],
-    response_format: { type: 'json_object' }
+    response_format: { type: 'json_object' },
   });
 
   const content = response.choices[0].message.content;

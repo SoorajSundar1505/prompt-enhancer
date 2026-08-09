@@ -1,9 +1,10 @@
-import { openai } from '../config/openai.js';
+import { createOpenAIClient } from '../config/openai.js';
 import type { AnalysisResult } from './analyzer.js';
 
 export interface EnhancerInput {
   rawPrompt: string;
   analysis: AnalysisResult;
+  openaiApiKey?: string;
 }
 
 export interface EnhancerResult {
@@ -37,6 +38,8 @@ Return your response strictly in JSON format:
 `;
 
 export async function enhancePrompt(input: EnhancerInput): Promise<EnhancerResult> {
+  const client = createOpenAIClient(input.openaiApiKey);
+
   const userContent = `
 Raw Prompt: "${input.rawPrompt}"
 
@@ -46,7 +49,7 @@ Analysis:
 - Ambiguities: ${input.analysis.ambiguities.join('; ') || 'None identified'}
 `.trim();
 
-  const response = await openai.chat.completions.create({
+  const response = await client.chat.completions.create({
     model: 'gpt-4o-mini',
     messages: [
       { role: 'system', content: ENHANCER_SYSTEM_PROMPT },

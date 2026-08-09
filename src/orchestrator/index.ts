@@ -14,6 +14,8 @@ export interface OrchestratorInput {
   rawPrompt: string;
   /** Override env PIPELINE_MODE. Default: single (1 LLM call). */
   mode?: PipelineMode;
+  /** User-provided OpenAI key (BYOK). Falls back to server OPENAI_API_KEY. */
+  openaiApiKey?: string;
 }
 
 export interface OrchestratorResult {
@@ -38,11 +40,17 @@ function resolveMode(mode?: PipelineMode): PipelineMode {
   return fromEnv === 'multi' ? 'multi' : 'single';
 }
 
-async function runSinglePass(rawPrompt: string): Promise<OrchestratorResult> {
+async function runSinglePass(
+  rawPrompt: string,
+  openaiApiKey?: string
+): Promise<OrchestratorResult> {
   console.log('[Pipeline] Mode: single (1 LLM call)');
   console.log(`[Pipeline] Original prompt: "${rawPrompt}"`);
 
-  const { analysis, finalPrompt } = await enhancePromptUnified({ rawPrompt });
+  const { analysis, finalPrompt } = await enhancePromptUnified({
+    rawPrompt,
+    openaiApiKey,
+  });
   console.log('[Pipeline] Analysis + final prompt ready in one call.');
 
   return {
@@ -55,20 +63,31 @@ async function runSinglePass(rawPrompt: string): Promise<OrchestratorResult> {
   };
 }
 
-async function runMultiPass(rawPrompt: string): Promise<OrchestratorResult> {
+async function runMultiPass(
+  rawPrompt: string,
+  openaiApiKey?: string
+): Promise<OrchestratorResult> {
   console.log('[Pipeline] Mode: multi (3 LLM calls)');
   console.log(`[Pipeline] Original prompt: "${rawPrompt}"`);
 
   console.log('[Pipeline] Stage 1/3: Analyzing prompt...');
-  const analysis = await analyzePrompt({ rawPrompt });
+  const analysis = await analyzePrompt({ rawPrompt, openaiApiKey });
   console.log('[Pipeline] Analysis complete:', JSON.stringify(analysis, null, 2));
 
   console.log('[Pipeline] Stage 2/3: Enhancing prompt...');
-  const { enhancedPrompt } = await enhancePrompt({ rawPrompt, analysis });
+  const { enhancedPrompt } = await enhancePrompt({
+    rawPrompt,
+    analysis,
+    openaiApiKey,
+  });
   console.log('[Pipeline] Enhanced prompt generated.');
 
   console.log('[Pipeline] Stage 3/3: Reviewing and polishing prompt...');
-  const { finalPrompt } = await reviewPrompt({ rawPrompt, enhancedPrompt });
+  const { finalPrompt } = await reviewPrompt({
+    rawPrompt,
+    enhancedPrompt,
+    openaiApiKey,
+  });
   console.log('[Pipeline] Final prompt ready.');
 
   return {
@@ -87,8 +106,8 @@ export async function runEnhancementPipeline(
   const mode = resolveMode(input.mode);
   const result =
     mode === 'multi'
-      ? await runMultiPass(input.rawPrompt)
-      : await runSinglePass(input.rawPrompt);
+      ? await runMultiPass(input.rawPrompt, input.openaiApiKey)
+      : await runSinglePass(input.rawPrompt, input.openaiApiKey);
 
   console.log(`[Pipeline] Complete — ${result.llmCalls} LLM call(s).`);
   return result;
@@ -104,6 +123,7 @@ export async function runEnhancementAndForward(
   const forwardResult = await forwardToProvider(provider, {
     prompt: pipelineResult.finalPrompt,
     model: input.model,
+    openaiApiKey: input.openaiApiKey,
   });
 
   if (forwardResult.forwarded) {

@@ -127,8 +127,15 @@
           so it can be analyzed and rewritten
         </li>
         <li>
-          <strong>Extension settings:</strong> values stored in Chrome storage,
-          such as your API URL and enhancement mode (Single or Multi)
+          <strong>Your OpenAI API key (BYOK):</strong> if you enter it in the
+          Extension popup, it is stored locally in your browser
+          (<code>chrome.storage.local</code>) and sent with enhancement requests
+          so the API can call OpenAI on your behalf. The server is not intended
+          to permanently store your key.
+        </li>
+        <li>
+          <strong>Extension settings:</strong> values such as your API URL and
+          enhancement mode (Single or Multi)
         </li>
         <li>
           <strong>Technical status data:</strong> basic success/error information

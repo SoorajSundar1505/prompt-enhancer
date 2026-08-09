@@ -42,11 +42,13 @@ Server runs at `http://localhost:3000`.
 2. Enable **Developer mode**
 3. Click **Load unpacked**
 4. Select the `extension/` folder
-5. Open ChatGPT / Claude / Gemini and hard-refresh the page
-6. Confirm the green **Prompt Enhancer** pill appears
-7. Type a prompt and press Enter
+5. Open the extension popup and set:
+   - **Enhancer API URL** — your Railway URL (e.g. `https://your-app.up.railway.app`)
+   - **Your OpenAI API key** — from [platform.openai.com](https://platform.openai.com) (stored only in your browser)
+   - **Enhancement mode** — Single or Multi
+6. Open ChatGPT / Claude / Gemini, hard-refresh, and type normally
 
-In the extension popup, set API URL to `http://localhost:3000` (default).
+Each user pays for their own OpenAI usage (bring-your-own-key). The hosted API does not need your personal key for end users.
 
 ## API
 
@@ -153,7 +155,9 @@ privacy.html       # Privacy policy (Chrome Web Store)
 
 ## Privacy
 
-Prompt text is sent to your configured Prompt Enhancer API so it can be rewritten. Settings (API URL, mode) are stored in Chrome storage.
+- Prompt text is sent to your configured Prompt Enhancer API so it can be rewritten.
+- Your **OpenAI API key** is stored in your browser and sent with each enhance request (BYOK). The server uses it for that request and is not meant to keep it permanently.
+- Settings (API URL, mode) are stored in Chrome storage.
 
 Full policy: [`privacy.html`](./privacy.html)
 

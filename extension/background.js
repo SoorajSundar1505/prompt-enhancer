@@ -2,14 +2,18 @@ const DEFAULT_API_URL = 'http://localhost:3000';
 const DEFAULT_PIPELINE_MODE = 'single';
 
 async function getSettings() {
-  const { apiUrl, pipelineMode } = await chrome.storage.sync.get({
-    apiUrl: DEFAULT_API_URL,
-    pipelineMode: DEFAULT_PIPELINE_MODE,
-  });
+  const [sync, local] = await Promise.all([
+    chrome.storage.sync.get({
+      apiUrl: DEFAULT_API_URL,
+      pipelineMode: DEFAULT_PIPELINE_MODE,
+    }),
+    chrome.storage.local.get({ openaiApiKey: '' }),
+  ]);
 
   return {
-    apiUrl: apiUrl.replace(/\/$/, ''),
-    pipelineMode: pipelineMode === 'multi' ? 'multi' : 'single',
+    apiUrl: (sync.apiUrl || DEFAULT_API_URL).replace(/\/$/, ''),
+    pipelineMode: sync.pipelineMode === 'multi' ? 'multi' : 'single',
+    openaiApiKey: (local.openaiApiKey || '').trim(),
   };
 }
 
@@ -20,10 +24,18 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 
   (async () => {
     try {
-      const { apiUrl, pipelineMode } = await getSettings();
+      const { apiUrl, pipelineMode, openaiApiKey } = await getSettings();
+
+      if (!openaiApiKey) {
+        throw new Error('Add your OpenAI API key in the Prompt Enhancer popup.');
+      }
+
       const response = await fetch(`${apiUrl}/api/enhance`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-openai-api-key': openaiApiKey,
+        },
         body: JSON.stringify({
           prompt: message.prompt,
           mode: pipelineMode,
