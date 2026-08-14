@@ -1,13 +1,13 @@
 {
   "manifest_version": 3,
   "name": "Prompt Enhancer",
-  "version": "1.3.4",
-  "description": "Automatically enhances prompts before sending to ChatGPT, Claude, Gemini, and other chat apps.",
+  "version": "1.4.0",
+  "description": "Rewrites your short prompt into a clearer, more complete one before it is sent to your AI assistant.",
   "permissions": ["storage"],
   "host_permissions": [
     "http://localhost:3000/*",
     "http://127.0.0.1:3000/*",
-    "https://*/*",
+    "https://prompt-enhancer-production-7cbc.up.railway.app/*",
     "https://chatgpt.com/*",
     "https://chat.openai.com/*",
     "https://claude.ai/*",
